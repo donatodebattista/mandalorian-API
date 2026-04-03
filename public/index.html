@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mando Rental - Premium</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;900&display=swap');
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: #020617;
+            /* slate-950 */
+            color: #f8fafc;
+            overflow-x: hidden;
+            margin: 0;
+        }
+
+        /* Glow Background */
+        .ambient-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: -1;
+            background:
+                radial-gradient(circle at 15% 50%, rgba(234, 179, 8, 0.08), transparent 40%),
+                radial-gradient(circle at 85% 20%, rgba(202, 138, 4, 0.06), transparent 45%),
+                radial-gradient(circle at 50% 100%, rgba(202, 138, 4, 0.03), transparent 50%),
+                #020617;
+        }
+
+        .season-title {
+            letter-spacing: 0.05em;
+        }
+
+        @media (min-width: 640px) {
+            .season-title {
+                letter-spacing: 0.15em;
+            }
+        }
+
+        /* Hover para botones */
+        .btn-hover-fx {
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn-hover-fx::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+            transition: left 0.6s ease;
+        }
+
+        .btn-hover-fx:hover::after {
+            left: 100%;
+        }
+
+        /* pulso para estado reservado */
+        @keyframes pulse-amber {
+
+            0%,
+            100% {
+                box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.5);
+                border-color: rgba(245, 158, 11, 0.4);
+            }
+
+            50% {
+                box-shadow: 0 0 15px 4px rgba(245, 158, 11, 0.2);
+                border-color: rgba(245, 158, 11, 0.7);
+            }
+        }
+
+        .reserved-card {
+            animation: pulse-amber 2.5s infinite ease-in-out;
+        }
+
+        /* opaco para alquilado */
+        .rented-card {
+            opacity: 0.55;
+            filter: grayscale(0.6);
+            pointer-events: none;
+        }
+
+        /* scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #020617;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #1e293b;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #334155;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen">
+    <div class="ambient-bg"></div>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo } = React;
+
+        function App() {
+            const [capitulos, setCapitulos] = useState([]);
+            const [loading, setLoading] = useState(true);
+
+            // Obtener datos del backend
+            const cargarDatos = async () => {
+                try {
+                    const res = await fetch('http://localhost:3000/api/capitulos');
+                    const data = await res.json();
+                    setCapitulos(data);
+                    setLoading(false);
+                } catch (err) {
+                    console.error("Error conectando a la API", err);
+                }
+            };
+
+            // Polling: Actualiza cada 5 segundos
+            useEffect(() => {
+                cargarDatos();
+                const interval = setInterval(cargarDatos, 5000);
+                return () => clearInterval(interval);
+            }, []);
+
+            const handleReservar = async (id) => {
+                await fetch(`http://localhost:3000/api/reservar/${id}`, { method: 'POST' });
+                cargarDatos();
+            };
+
+            const handlePagar = async (id) => {
+                await fetch(`http://localhost:3000/api/pagar`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ id, precio: 450 })
+                });
+                cargarDatos();
+            };
+
+            // Agrupado por temporadas
+            const seasonGroups = useMemo(() => {
+                const groups = {};
+                capitulos.forEach(cap => {
+                    const season = cap.season || 1;
+                    if (!groups[season]) groups[season] = [];
+                    groups[season].push(cap);
+                });
+                return groups;
+            }, [capitulos]);
+
+
+
+            if (loading) return (
+                <div className="flex h-screen items-center justify-center">
+                    <div className="flex flex-col items-center gap-4">
+                        <div className="w-12 h-12 border-4 border-slate-800 border-t-yellow-500 rounded-full animate-spin"></div>
+                        <div className="text-sm sm:text-xl font-bold text-yellow-500/80 animate-pulse tracking-widest sm:tracking-[0.2em] uppercase text-center px-4 max-w-full">
+                            Accediendo a la red...
+                        </div>
+                    </div>
+                </div>
+            );
+
+            return (
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 relative z-10">
+                    <header className="text-center mb-16 sm:mb-20">
+                        <div className="inline-block mb-4 max-w-full px-2">
+                            <span className="text-[10px] items-center text-center font-black tracking-widest sm:tracking-[0.4em] text-yellow-500/80 uppercase bg-yellow-500/10 px-3 sm:px-4 py-1.5 rounded-full border border-yellow-500/20 inline-block break-words max-w-full">
+                                Red de Recompensas
+                            </span>
+                        </div>
+                        <h1 className="text-3xl min-[400px]:text-4xl sm:text-5xl md:text-7xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-300 via-yellow-500 to-amber-700 uppercase tracking-tighter drop-shadow-sm mb-4 sm:mb-6 max-w-full truncate px-2 text-wrap">
+                            The Mandalorian
+                        </h1>
+                        <p className="text-slate-400 text-[10px] sm:text-sm md:text-base uppercase tracking-wider sm:tracking-[0.2em] font-medium max-w-2xl mx-auto px-4">
+                            Sistema de alquiler de capitulos
+                        </p>
+                    </header>
+
+                    {Object.keys(seasonGroups).sort().map(season => (
+                        <div key={season} className="mb-16 sm:mb-20">
+                            {/* Season Header */}
+                            <div className="flex items-center gap-4 sm:gap-6 mb-8 sm:mb-10">
+                                <h2 className="text-xl sm:text-2xl md:text-3xl font-black text-slate-200 uppercase season-title flex flex-col sm:flex-row items-start sm:items-center gap-1 sm:gap-4">
+                                    <span className="text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 to-amber-600">
+                                        Temporada {season}
+                                    </span>
+                                    <span className="text-slate-600 font-light text-xl hidden sm:inline-block">|</span>
+                                </h2>
+                                <div className="flex-1 h-px bg-gradient-to-r from-slate-800 via-slate-800/50 to-transparent mt-2 sm:mt-0"></div>
+                            </div>
+
+                            {/* Grid de cards */}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 sm:gap-8">
+                                {seasonGroups[season].map((cap) => {
+                                    // Clases base 
+                                    let cardClasses = "bg-slate-900/60 backdrop-blur-md border border-slate-800 rounded-2xl p-6 transition-all duration-500 relative flex flex-col min-h-[300px] overflow-hidden group ";
+
+                                    // Clases segun el estado
+                                    if (cap.estado === 'Disponible') {
+                                        cardClasses += "hover:scale-[1.03] hover:shadow-2xl hover:shadow-yellow-500/10 hover:border-yellow-500/40 cursor-pointer";
+                                    } else if (cap.estado === 'Reservado') {
+                                        cardClasses += "reserved-card hover:scale-[1.02] cursor-pointer";
+                                    } else {
+                                        cardClasses += "rented-card";
+                                    }
+
+                                    return (
+                                        <div key={cap.id} className={cardClasses}>
+                                            {/* Glow en Hover */}
+                                            {cap.estado === 'Disponible' && (
+                                                <div className="absolute top-0 left-1/2 -translate-x-1/2 w-32 h-1 bg-yellow-500 opacity-0 group-hover:opacity-100 transition-opacity duration-500 shadow-[0_0_20px_rgba(234,179,8,0.6)]"></div>
+                                            )}
+
+                                            <div className="flex justify-between items-start mb-6">
+                                                <div className="w-10 h-10 rounded-xl bg-slate-800/80 border border-slate-700 flex items-center justify-center text-slate-400 font-black text-sm group-hover:text-yellow-400 group-hover:border-yellow-500/30 transition-colors shadow-inner">
+                                                    {cap.id}
+                                                </div>
+                                                <span className={`text-[10px] font-black px-3 py-1.5 rounded-full uppercase tracking-wider backdrop-blur-sm transition-colors ${cap.estado === 'Disponible' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shadow-[0_0_10px_rgba(16,185,129,0.05)]' :
+                                                    cap.estado === 'Reservado' ? 'bg-amber-500/10 text-amber-400 border border-amber-500/30 shadow-[0_0_15px_rgba(245,158,11,0.15)]' :
+                                                        'bg-rose-500/10 text-rose-400 border border-rose-500/20'
+                                                    }`}>
+                                                    {cap.estado}
+                                                </span>
+                                            </div>
+
+                                            <h3 className="text-xl font-bold text-slate-100 mb-2 group-hover:text-yellow-400 transition-colors leading-tight">
+                                                {cap.title}
+                                            </h3>
+
+                                            <p className="text-xs text-slate-500 uppercase tracking-[0.2em] font-semibold mb-8">
+                                                Episodio {cap.id}
+                                            </p>
+
+                                            <div className="mt-auto pt-5 border-t border-slate-800/50">
+                                                {cap.estado === 'Disponible' && (
+                                                    <button
+                                                        onClick={() => handleReservar(cap.id)}
+                                                        className="btn-hover-fx w-full bg-yellow-500 hover:bg-yellow-400 text-slate-950 font-black py-3 px-2 sm:px-4 rounded-xl transition-all active:scale-95 shadow-lg shadow-yellow-500/20 uppercase tracking-wider sm:tracking-[0.15em] text-[10px] sm:text-xs h-[48px]">
+                                                        Reservar Acceso
+                                                    </button>
+                                                )}
+                                                {cap.estado === 'Reservado' && (
+                                                    <button
+                                                        onClick={() => handlePagar(cap.id)}
+                                                        className="btn-hover-fx w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3 px-3 sm:px-4 rounded-xl transition-all active:scale-95 shadow-[0_0_15px_rgba(245,158,11,0.25)] uppercase tracking-[0.05em] sm:tracking-[0.1em] text-[10px] sm:text-[11px] flex justify-between items-center h-[48px]">
+                                                        <span className="truncate mr-2">Confirmar Pago</span>
+                                                        <span className="bg-slate-950/20 px-1.5 sm:px-2 py-1 rounded-md text-amber-950 font-black tracking-wider whitespace-nowrap">450 C</span>
+                                                    </button>
+                                                )}
+                                                {cap.estado === 'Alquilado' && (
+                                                    <div className="w-full bg-slate-800/40 text-slate-400 font-bold py-3 px-2 sm:px-4 rounded-xl text-center uppercase tracking-wider sm:tracking-[0.15em] text-[10px] sm:text-xs flex items-center justify-center gap-1 sm:gap-2 border border-slate-700/50 h-[48px]">
+                                                        <svg className="w-4 h-4 sm:w-4 sm:h-4 opacity-70 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+                                                        <span className="truncate">En uso (24hs)</span>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    ))}
+
+                    <footer className="mt-24 border-t border-slate-800/50 pt-10 pb-8 text-center">
+                        <div className="flex justify-center mb-6 opacity-30">
+                            <svg className="w-8 h-8 text-yellow-500" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
+                            </svg>
+                        </div>
+                        <p className="text-slate-600 text-[10px] sm:text-xs font-semibold tracking-widest sm:tracking-[0.3em] uppercase px-4 leading-relaxed">
+                            Transmisión encriptada <br className="sm:hidden" /> <span className="hidden sm:inline">·</span> Gremio de Cazarrecompensas
+                        </p>
+                    </footer>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+
+</html>
