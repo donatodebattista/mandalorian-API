@@ -18,7 +18,7 @@ async function startServer() {
     await client.connect();
     console.log('✅ Conectado a Redis');
 
-    // --- RUTA 1: Listar capítulos con sus estados ---
+    // --- RUTA 1: Listar capítulos ---
     app.get('/api/capitulos', async (req, res) => {
         try {
             const keys = await client.keys('episode:*');
@@ -33,10 +33,16 @@ async function startServer() {
                 const isReserved = await client.exists(`reservation:${id}`);
 
                 let estado = 'Disponible';
-                if (isRented) estado = 'Alquilado';
-                else if (isReserved) estado = 'Reservado';
+                let timeLeft = null;
+                if (isRented) {
+                    estado = 'Alquilado';
+                    timeLeft = await client.ttl(`rental:${id}`);
+                } else if (isReserved) {
+                    estado = 'Reservado';
+                    timeLeft = await client.ttl(`reservation:${id}`);
+                }
 
-                chapters.push({ ...info, estado });
+                chapters.push({ ...info, estado, timeLeft });
             }
 
             // Ordenar por ID numérico
