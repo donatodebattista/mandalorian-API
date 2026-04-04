@@ -1,0 +1,31 @@
+version: '3.8'
+
+services:
+  # SERVICIO DE BASE DE DATOS
+  redisdb:
+    image: redis:alpine
+    container_name: redisdb-mandalorian
+    restart: always
+    ports:
+      - "6379:6379"
+    networks:
+      - mando-network
+
+  #  SERVICIO DE LA APLICACIÓN (API + FRONTEND) 
+  app:
+    build: .
+    container_name: mandalorian-app
+    restart: always
+    ports:
+      - "3000:3000" # Puerto donde corre Express
+    environment:
+      - REDIS_URL=redis://redisdb:6379
+    depends_on:
+      - redisdb
+    networks:
+      - mando-network
+
+# Red interna para comunicar los contenedores entre si
+networks:
+  mando-network:
+    driver: bridge

@@ -8,8 +8,10 @@ app.use(express.json());
 app.use(cors());
 
 // Conexión a Redis
+const redisUrl = process.env.REDIS_URL || 'redis://localhost:6379';
+
 const client = createClient({
-    url: 'redis://localhost:6379'
+    url: redisUrl
 });
 
 client.on('error', err => console.log('Error en Cliente Redis:', err));
