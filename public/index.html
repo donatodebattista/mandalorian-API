@@ -4,7 +4,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Mando Rental - Premium</title>
+    <link rel="icon" type="image/png" href="./favicon.png">
+    <title>Mandalorian - Alquiler de capítulos</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
     <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
@@ -120,6 +121,29 @@
     <script type="text/babel">
         const { useState, useEffect, useMemo } = React;
 
+        const formatTime = (seconds, type) => {
+            if (seconds == null || seconds < 0) return '00:00';
+            if (type === 'Reservado') {
+                const m = Math.floor(seconds / 60);
+                const s = seconds % 60;
+                return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+            } else if (type === 'Alquilado') {
+                const h = Math.floor(seconds / 3600);
+                const m = Math.floor((seconds % 3600) / 60);
+                const s = seconds % 60;
+                return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+            }
+            return '';
+        };
+
+        const getProgressPercent = (seconds, type) => {
+            if (seconds == null || seconds < 0) return 0;
+            const max = type === 'Reservado' ? 240 : 86400;
+            let percent = (seconds / max) * 100;
+            if (percent > 100) percent = 100;
+            return percent;
+        };
+
         function App() {
             const [capitulos, setCapitulos] = useState([]);
             const [loading, setLoading] = useState(true);
@@ -141,6 +165,28 @@
                 cargarDatos();
                 const interval = setInterval(cargarDatos, 5000);
                 return () => clearInterval(interval);
+            }, []);
+
+            // Intervalo de 1 segundo para el tiempo restante local
+            useEffect(() => {
+                const timer = setInterval(() => {
+                    setCapitulos(prevCaps => {
+                        let needsFetch = false;
+                        const nextCaps = prevCaps.map(cap => {
+                            if ((cap.estado === 'Reservado' || cap.estado === 'Alquilado') && cap.timeLeft > 0) {
+                                const newTime = cap.timeLeft - 1;
+                                if (newTime <= 0) needsFetch = true;
+                                return { ...cap, timeLeft: newTime };
+                            }
+                            return cap;
+                        });
+                        if (needsFetch) {
+                            setTimeout(cargarDatos, 0);
+                        }
+                        return nextCaps;
+                    });
+                }, 1000);
+                return () => clearInterval(timer);
             }, []);
 
             const handleReservar = async (id) => {
@@ -247,6 +293,25 @@
                                             <h3 className="text-xl font-bold text-slate-100 mb-2 group-hover:text-yellow-400 transition-colors leading-tight">
                                                 {cap.title}
                                             </h3>
+
+                                            {(cap.estado === 'Reservado' || cap.estado === 'Alquilado') && cap.timeLeft != null && (
+                                                <div className="mb-3">
+                                                    <div className="flex justify-between items-center mb-1.5">
+                                                        <span className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">
+                                                            Time Left
+                                                        </span>
+                                                        <span className={`text-[10px] font-black tracking-widest ${cap.estado === 'Reservado' ? 'text-amber-400' : 'text-rose-400'}`}>
+                                                            {formatTime(cap.timeLeft, cap.estado)}
+                                                        </span>
+                                                    </div>
+                                                    <div className="w-full h-1 bg-slate-800 rounded-full overflow-hidden">
+                                                        <div
+                                                            className={`h-full rounded-full transition-all duration-1000 linear ${cap.estado === 'Reservado' ? 'bg-amber-500' : 'bg-rose-500'}`}
+                                                            style={{ width: `${getProgressPercent(cap.timeLeft, cap.estado)}%` }}
+                                                        ></div>
+                                                    </div>
+                                                </div>
+                                            )}
 
                                             <p className="text-xs text-slate-500 uppercase tracking-[0.2em] font-semibold mb-8">
                                                 Episodio {cap.id}
